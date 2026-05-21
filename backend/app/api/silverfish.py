@@ -103,3 +103,41 @@ def get_status(session_id):
     service = get_relationship_service()
     result = service.get_session_status(session_id)
     return jsonify(result)
+
+
+@silverfish_bp.route('/wiki', methods=['GET'])
+def get_wiki_dataset():
+    """
+    返回预构建的 Wiki 知识库数据集
+    包含 entities、relationships、overview
+    """
+    import json
+    import os
+
+    dataset_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        'data', 'wiki_dataset.json'
+    )
+
+    try:
+        with open(dataset_path, 'r', encoding='utf-8') as f:
+            dataset = json.load(f)
+        return jsonify({
+            "success": True,
+            "status": "completed",
+            "progress": 100,
+            "message": "Wiki 数据集加载完成",
+            "data": dataset
+        })
+    except FileNotFoundError:
+        logger.error(f"Wiki 数据集未找到: {dataset_path}")
+        return jsonify({
+            "success": False,
+            "error": "Wiki 数据集未找到，请先运行 parse_wiki.py 生成数据集。"
+        }), 404
+    except Exception as e:
+        logger.error(f"加载 Wiki 数据集失败: {str(e)}")
+        return jsonify({
+            "success": False,
+            "error": f"加载 Wiki 数据集失败: {str(e)}"
+        }), 500

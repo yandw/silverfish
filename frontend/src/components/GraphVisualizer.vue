@@ -6,11 +6,6 @@
     
     <!-- UI Overlay (HUD) -->
     <div class="hud-layer">
-      <div class="hud-header">
-        <div class="hud-title">COSMIC WEB // <span class="accent">全息关系网</span></div>
-        <div class="hud-subtitle">3D DYNAMIC VISUALIZATION</div>
-      </div>
-
       <div class="controls">
         <button class="control-btn" @click="toggleRotation" :class="{ active: autoRotate }">
           {{ autoRotate ? '⏸ 暂停旋转' : '▶ 自动旋转' }}
@@ -18,10 +13,16 @@
         <button class="control-btn" @click="resetCamera">
           ⟲ 重置视角
         </button>
+        <button class="control-btn" @click="emit('toggle-panel')">
+          {{ props.showSummaryPanel ? '📊 隐藏面板' : '📊 显示面板' }}
+        </button>
+        <button class="control-btn" @click="emit('toggle-starfield')">
+          {{ props.showStarfield ? '✨ 隐藏背景' : '✨ 显示背景' }}
+        </button>
       </div>
 
       <!-- Legend Overlay -->
-      <div class="legend-overlay">
+      <div class="legend-overlay" v-if="props.showSummaryPanel">
         <div class="legend-items">
           <div 
             v-for="(config, type) in TYPE_CONFIG" 
@@ -97,10 +98,18 @@ const props = defineProps({
   showLinks: {
     type: Boolean,
     default: true
+  },
+  showStarfield: {
+    type: Boolean,
+    default: true
+  },
+  showSummaryPanel: {
+    type: Boolean,
+    default: true
   }
 })
 
-const emit = defineEmits(['select-node', 'select-edge', 'clear-selection'])
+const emit = defineEmits(['select-node', 'select-edge', 'clear-selection', 'toggle-panel', 'toggle-starfield'])
 
 const focusNode = (nodeId) => {
   if (!graphInstance.value) return
@@ -141,11 +150,15 @@ let resizeObserver = null
 
 // --- Style Config ---
 const COLORS = {
-  bg: '#000005', // Deep space
-  protagonist: '#FFD700', // Gold
-  antagonist: '#FF2A68', // Pink/Red
-  supporting: '#00E5FF', // Cyan
-  neutral: '#E0E0E0',
+  bg: '#000005',
+  // Wiki 节点类型配色
+  concept: '#00E5FF',      // 概念 - 青色
+  source: '#69F0AE',       // 政策文件 - 翠绿
+  synthesis: '#FFD700',    // 综合页面 - 金色
+  entity: '#E040FB',       // 实体 - 紫色
+  query: '#FFAB40',        // 查询 - 橙色
+  neutral: '#B0BEC5',      // 默认 - 灰白
+  // 关系类型配色
   family: '#69F0AE',
   social: '#448AFF',
   romance: '#FF5252',
@@ -155,16 +168,18 @@ const COLORS = {
 }
 
 const TYPE_CONFIG = {
-  family: { label: '亲属', color: COLORS.family },
-  social: { label: '社交', color: COLORS.social },
-  romance: { label: '情感', color: COLORS.romance },
-  conflict: { label: '冲突', color: COLORS.conflict },
-  work: { label: '工作', color: COLORS.work }
+  family: { label: '包含', color: COLORS.family },
+  social: { label: '关联', color: COLORS.social },
+  romance: { label: '相似', color: COLORS.romance },
+  conflict: { label: '差异', color: COLORS.conflict },
+  work: { label: '引用', color: COLORS.work }
 }
 
 const getRelationColor = (type) => COLORS[type?.toLowerCase()] || COLORS.other
 const getNodeColor = (type) => {
-  if (['protagonist', 'antagonist', 'supporting', 'neutral'].includes(type)) return COLORS[type]
+  const t = type?.toLowerCase()
+  if (['protagonist', 'antagonist', 'supporting', 'neutral'].includes(t)) return COLORS[t]
+  if (['concept', 'source', 'synthesis', 'entity', 'query'].includes(t)) return COLORS[t]
   return COLORS.neutral
 }
 const getLinkLabel = (link) => link.label || link.relation || link.type || ''
@@ -315,7 +330,8 @@ const initGraph = () => {
         // 1. Planet Surface
         // User requested size comparable to galaxy particles (size ~2.5)
         // We set radius range 1.5 - 4 (Diameter 3 - 8)
-        const size = Math.max(1.5, Math.min((node.degree || 1) * 0.5, 4));
+        // 使用对数缩放避免枢纽节点过大，degree 1~113 映射到 1.5~3.0
+        const size = Math.max(1.5, Math.min(Math.log2((node.degree || 1) + 1) * 0.9, 3.0));
         const geometry = new THREE.SphereGeometry(size, 32, 32)
         const material = new THREE.MeshStandardMaterial({ 
             color: color,
@@ -482,55 +498,33 @@ const initGraph = () => {
   // Extreme repulsion to force "Satellite" layout
   Graph.d3Force('charge').strength(-2000) 
   Graph.d3Force('link').distance(100) // Reduced from 200 to fit better in ring
-  // Custom Force: Flatten to Disk & Constrain to Ring
-  Graph.d3Force('galaxy_layout', (alpha) => {
+  // Custom Force: Spherical distribution
+  Graph.d3Force('sphere_layout', (alpha) => {
       const nodes = Graph.graphData().nodes;
-      // Ring particles are generated from R=150 to R=600
-      // We place nodes strictly within this range
-      const ringInnerRadius = 180; // Adjusted to be closer to starfield start
-      const ringOuterRadius = 500; // Adjusted to be safely inside starfield end
-      const tiltAngle = 0.2; // Match galaxy.rotation.z
-      const tanTilt = Math.tan(tiltAngle);
+      const maxRadius = 500;
+      const minRadius = 80;
 
       nodes.forEach(node => {
-          // 1. Flatten to Tilted Plane (Y = X * tan(0.2))
-          // The galaxy is rotated around Z axis, so the plane equation involves X and Y.
-          // Target Y is based on X.
-          const targetY = node.x * tanTilt;
-          
-          // Strong force to keep them on the tilted plane
-          node.vy -= (node.y - targetY) * 1.0 * alpha; 
-          
-          // Limit vertical deviation from plane (hard constraint if too far)
-          // Tightened from 50 to 20 to match galaxy thickness
-          if (Math.abs(node.y - targetY) > 20) {
-              node.vy -= Math.sign(node.y - targetY) * 20 * alpha;
-          }
-
-          // 2. Radial Constraints (using 3D distance)
           const r = Math.sqrt(node.x * node.x + node.y * node.y + node.z * node.z);
-          
-          // Normalized vector from center (direction of push/pull)
-          // Avoid division by zero
-          const nx = r > 0.1 ? node.x / r : 1;
-          const ny = r > 0.1 ? node.y / r : 0;
-          const nz = r > 0.1 ? node.z / r : 0;
+          if (r < 0.1) return;
 
-          // Push out from center (Don't hide in the central sphere)
-          if (r < ringInnerRadius) {
-              const dist = ringInnerRadius - r;
-              const strength = dist * 2.0 * alpha; // Stronger push (was 0.8)
-              
+          const nx = node.x / r;
+          const ny = node.y / r;
+          const nz = node.z / r;
+
+          // Soft push out from center to avoid overcrowding
+          if (r < minRadius) {
+              const dist = minRadius - r;
+              const strength = dist * 0.8 * alpha;
               node.vx += nx * strength;
               node.vy += ny * strength;
               node.vz += nz * strength;
           }
 
-          // Pull in from outer edge (Keep within ring)
-          if (r > ringOuterRadius) {
-              const dist = r - ringOuterRadius;
-              const strength = dist * 2.0 * alpha; // Stronger pull (was 0.8)
-              
+          // Pull in from outer edge
+          if (r > maxRadius) {
+              const dist = r - maxRadius;
+              const strength = dist * 2.0 * alpha;
               node.vx -= nx * strength;
               node.vy -= ny * strength;
               node.vz -= nz * strength;
@@ -538,13 +532,15 @@ const initGraph = () => {
       });
   });
 
-  // Weak center force to keep them from drifting to infinity, 
-  // but we rely on 'galaxy_layout' to keep them out of the center.
   Graph.d3Force('center').strength(0.01)
 
   // Starfield Background
   const galaxyUniforms = { time: { value: 0 } }
   const starField = addStarfield(Graph.scene(), galaxyUniforms)
+
+  watch(() => props.showStarfield, (val) => {
+    if (starField) starField.visible = val
+  }, { immediate: true })
 
   // Bloom Effect
   const bloomPass = new UnrealBloomPass()
@@ -576,7 +572,7 @@ const initGraph = () => {
       // OR we can manually rotate the camera around the center at the same speed as the galaxy.
       
       if (autoRotate.value) {
-          const angle = 0.00002; // Slower rotation (reduced from 0.0001)
+          const angle = 0.0005;
           const cam = Graph.camera();
           const x = cam.position.x;
           const z = cam.position.z;
@@ -660,35 +656,16 @@ const addStarfield = (scene, uniforms) => {
         )
     }
 
-    // 1. Central Sphere
-    for (let i = 0; i < 4000; i++) {
+    // 球状星云分布：中心密、外围疏，三维空间均匀发散
+    for (let i = 0; i < 6000; i++) {
         sizes.push(Math.random() * 1.5 + 0.5)
         pushShift()
-        const p = new THREE.Vector3().randomDirection().multiplyScalar(Math.random() * 0.5 + 9.5)
-        // Scale up to fit our scene (graph is ~100-500 units)
-        // User snippet was small (9.5-10), we need larger.
-        // Adjusted scale to 15 to bring galaxy closer to nodes (Radius ~150)
-        p.multiplyScalar(15) 
-        pts.push(p)
-    }
 
-    // 2. Outer Disk
-    for (let i = 0; i < 15000; i++) {
-        let r = 10, R = 40
-        let rand = Math.pow(Math.random(), 1.5)
-        let radius = Math.sqrt(R * R * rand + (1 - rand) * r * r)
-        
-        const p = new THREE.Vector3().setFromCylindricalCoords(
-            radius, 
-            Math.random() * 2 * Math.PI, 
-            (Math.random() - 0.5) * 2
-        )
-        // Scale up
-        p.multiplyScalar(15)
-        
+        // 半径分布：使用 pow 让大部分粒子集中在内层，少量在外层
+        const maxRadius = 600
+        const radius = Math.pow(Math.random(), 0.6) * maxRadius
+        const p = new THREE.Vector3().randomDirection().multiplyScalar(radius)
         pts.push(p)
-        sizes.push(Math.random() * 1.5 + 0.5)
-        pushShift()
     }
 
     const geometry = new THREE.BufferGeometry().setFromPoints(pts)
@@ -696,14 +673,14 @@ const addStarfield = (scene, uniforms) => {
     geometry.setAttribute('shift', new THREE.Float32BufferAttribute(shift, 4))
 
     const material = new THREE.PointsMaterial({
-        size: 2.5, // Adjusted for scale
+        size: 2.5,
         transparent: true,
-        opacity: 0.6, // More transparent
+        opacity: 0.6,
         depthTest: false,
         blending: THREE.AdditiveBlending,
         onBeforeCompile: shader => {
             shader.uniforms.time = uniforms.time
-            
+
             shader.vertexShader = `
                 uniform float time;
                 attribute float sizes;
@@ -716,10 +693,8 @@ const addStarfield = (scene, uniforms) => {
             ).replace(
                 `#include <color_vertex>`,
                 `#include <color_vertex>
-                // Adjust for our scale (scale 15)
-                float d = length(abs(position) / vec3(600., 150., 600.)); 
+                float d = length(position) / 600.0;
                 d = clamp(d, 0., 1.);
-                // Changed to white/pale gold for less distraction
                 vColor = mix(vec3(255., 255., 255.), vec3(255., 240., 200.), d) / 255.;`
             ).replace(
                 `#include <begin_vertex>`,
@@ -727,7 +702,7 @@ const addStarfield = (scene, uniforms) => {
                 float t = time;
                 float moveT = mod(shift.x + shift.z * t, 6.28318);
                 float moveS = mod(shift.y + shift.z * t, 6.28318);
-                transformed += vec3(cos(moveS) * sin(moveT), cos(moveT), sin(moveS) * sin(moveT)) * shift.w * 15.0; // Scale movement too
+                transformed += vec3(cos(moveS) * sin(moveT), cos(moveT), sin(moveS) * sin(moveT)) * shift.w * 15.0;
                 `
             )
 
@@ -786,7 +761,7 @@ const toggleRotation = () => {
 
 const resetCamera = () => {
     if (graphInstance.value) {
-        graphInstance.value.cameraPosition({ x: 0, y: 0, z: 600 }, { x: 0, y: 0, z: 0 }, 2000)
+        graphInstance.value.cameraPosition({ x: 0, y: 0, z: 1400 }, { x: 0, y: 0, z: 0 }, 2000)
     }
 }
 
@@ -887,28 +862,6 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-}
-
-.hud-header {
-  text-align: left;
-}
-
-.hud-title {
-  font-size: 24px;
-  font-weight: 800;
-  color: #FFF;
-  letter-spacing: 2px;
-  text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
-  font-family: "Songti SC", serif;
-}
-
-.accent { color: #FFD700; }
-
-.hud-subtitle {
-  font-size: 10px;
-  color: #666;
-  letter-spacing: 4px;
-  margin-top: 4px;
 }
 
 .legend-overlay {

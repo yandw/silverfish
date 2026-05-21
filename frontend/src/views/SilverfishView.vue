@@ -3,7 +3,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-left">
-        <div class="brand" @click="resetSession">衣鱼 · SILVERFISH</div>
+        <div class="brand" @click="resetSession">知识库图谱</div>
       </div>
       <div class="header-right">
         <div class="status-badge" v-if="sessionId">
@@ -17,29 +17,29 @@
       <!-- Left: Input & Experts -->
       <div class="left-panel" v-if="status !== 'completed'">
         <div class="input-card" v-if="!sessionId">
-          <h2 class="section-title">文本关系梳理</h2>
-          
+          <h2 class="section-title">文本关联解析</h2>
+
           <!-- 文件上传区 -->
-          <div 
-            class="upload-area" 
+          <div
+            class="upload-area"
             :class="{ 'is-dragover': isDragOver, 'has-file': file }"
             @dragover.prevent="isDragOver = true"
             @dragleave.prevent="isDragOver = false"
             @drop.prevent="handleDrop"
             @click="triggerFileInput"
           >
-            <input 
-              type="file" 
-              ref="fileInput" 
-              class="hidden-input" 
-              accept=".txt" 
-              @change="handleFileChange" 
+            <input
+              type="file"
+              ref="fileInput"
+              class="hidden-input"
+              accept=".txt"
+              @change="handleFileChange"
             />
-            
+
             <div v-if="!file" class="upload-placeholder">
               <span class="upload-icon">📄</span>
               <p>点击或拖拽 TXT 文件到此处</p>
-              <span class="sub-text">支持长篇小说、剧本、传记</span>
+              <span class="sub-text">支持长篇小说、剧本、传记等文本分析</span>
             </div>
             
             <div v-else class="file-info">
@@ -53,7 +53,7 @@
           </div>
 
           <button class="start-btn" @click="handleAnalyze" :disabled="loading || !file">
-            {{ loading ? '正在启动...' : '开始梳理人物关系' }}
+            {{ loading ? '正在启动...' : '开始分析文本关系' }}
           </button>
         </div>
 
@@ -61,7 +61,7 @@
         <div class="analysis-running-card" v-else-if="status === 'processing' || status === 'aggregating'">
           <div class="running-header">
             <div class="running-icon">⚙️</div>
-            <h3>正在分析文本</h3>
+            <h3>正在解析文本</h3>
           </div>
           <div class="file-summary">
             <span class="label">当前文件:</span>
@@ -78,7 +78,7 @@
         <!-- Expert Hall -->
         <div class="master-hall">
           <div class="hall-header">
-            <h2 class="section-title">分析专家团</h2>
+            <h2 class="section-title">知识分析助手</h2>
             <div class="progress-container" v-if="sessionId">
               <div class="progress-info">
                 <span class="progress-percent">{{ progress }}%</span>
@@ -120,7 +120,7 @@
           <div class="abstract-bg"></div>
           <div class="empty-content">
             <h3>开启文本透视</h3>
-            <p>上传文本，让 AI 专家团为您梳理错综复杂的人物关系网络</p>
+            <p>上传文本，让 AI 专家团为您解析文本中的关联网络</p>
             <div style="margin-top: 24px; display: flex; gap: 16px; justify-content: center;">
                <button class="primary-btn" @click="$refs.fileInput.click()">
                  <span class="icon">📄</span> 上传文件
@@ -145,7 +145,7 @@
             <div class="ritual-content">
               <div class="ritual-spinner"></div>
               <h2 class="ritual-title">
-                {{ status === 'aggregating' ? '关系聚合中' : '专家阅读中' }}
+                {{ status === 'aggregating' ? '关联聚合中' : '知识解析中' }}
               </h2>
               <p class="ritual-msg">{{ statusMsg }}</p>
               
@@ -153,7 +153,7 @@
               <div class="silverfish-tip-container">
                 <Transition name="fade" mode="out-in">
                   <div :key="currentTipIndex" class="silverfish-tip">
-                    <span class="tip-label">分析贴士:</span>
+                    <span class="tip-label">解析贴士:</span>
                     <span class="tip-content">{{ tips[currentTipIndex] }}</span>
                   </div>
                 </Transition>
@@ -170,7 +170,7 @@
                 <input 
                   type="text" 
                   v-model="searchQuery" 
-                  placeholder="搜索人物..." 
+                  placeholder="搜索页面..." 
                   @keyup.enter="handleSearch"
                 />
                 <button class="search-btn" @click="handleSearch">
@@ -178,46 +178,38 @@
                 </button>
               </div>
 
-              <div class="view-controls">
-                <button 
-                  class="control-btn" 
-                  :class="{ active: showLinks }"
-                  @click="showLinks = !showLinks"
-                  title="切换连线显示"
-                >
-                  <span class="icon">🔗</span>
-                  {{ showLinks ? '隐藏连线' : '显示连线' }}
-                </button>
-              </div>
-
               <div class="stats-badge">
-                已识别 {{ result?.entities?.length || 0 }} 个人物，{{ result?.relationships?.length || 0 }} 条关系链
+                已识别 {{ result?.entities?.length || 0 }} 个页面，{{ result?.relationships?.length || 0 }} 条关联
               </div>
             </div>
             <div class="graph-visual-full">
-               <GraphVisualizer 
+               <GraphVisualizer
                   ref="graphVisualizerRef"
                   v-if="result"
                   :data="graphData"
                   :layoutMode="layoutMode"
                   :showLinks="showLinks"
+                  :showStarfield="showStarfield"
+                  :showSummaryPanel="showSummaryPanel"
                   @select-node="handleNodeSelect"
                   @node-double-click="handleNodeDoubleClick"
                   @select-edge="handleEdgeSelect"
                   @clear-selection="handleClearSelection"
+                  @toggle-panel="showSummaryPanel = !showSummaryPanel"
+                  @toggle-starfield="showStarfield = !showStarfield"
                 />
             </div>
-            <div class="summary-panel" v-if="result?.overview">
+            <div class="summary-panel" v-if="showSummaryPanel && result?.overview">
               <div class="summary-block overview-block">
                 <div class="summary-title">整体概览</div>
                 <div class="summary-text">{{ overview.overview_text || '暂无概览信息' }}</div>
                 <div class="summary-stats">
                   <div class="stat-item">
-                    <div class="stat-label">人物</div>
+                    <div class="stat-label">页面</div>
                     <div class="stat-value">{{ overview.entity_count || 0 }}</div>
                   </div>
                   <div class="stat-item">
-                    <div class="stat-label">关系</div>
+                    <div class="stat-label">关联</div>
                     <div class="stat-value">{{ overview.relationship_count || 0 }}</div>
                   </div>
                   <div class="stat-item">
@@ -240,7 +232,7 @@
               </div>
 
               <div class="summary-block" v-if="experts.length">
-                <div class="summary-title">专家视角</div>
+                <div class="summary-title">分类视角</div>
                 <div class="expert-view-grid">
                   <div 
                     v-for="expert in experts" 
@@ -300,7 +292,7 @@
                   </div>
                   <div class="sidebar-content">
                     <div class="report-section">
-                      <div class="section-title">人物侧写</div>
+                      <div class="section-title">页面详情</div>
                       <div class="section-text">
                          {{ selectedEntityDetail.description }}
                       </div>
@@ -357,7 +349,7 @@
               </transition>
 
               <div class="summary-block">
-                <div class="summary-title">核心人物</div>
+                <div class="summary-title">核心页面</div>
                 <div class="entity-grid">
                   <div 
                     v-for="e in topEntities" 
@@ -374,7 +366,7 @@
                     @click="handleEntityClick(e)"
                   >
                     <div class="entity-name">{{ e.id }}</div>
-                    <div class="entity-role">{{ roleLabels[e.type] || '人物' }}</div>
+                    <div class="entity-role">{{ roleLabels[e.type] || '页面' }}</div>
                     <div class="entity-degree">关联度 {{ e.degree }}</div>
                     <div class="entity-desc" v-if="e.description">{{ e.description }}</div>
                   </div>
@@ -392,7 +384,7 @@
                   >
                     <div class="relation-header">
                       <div class="relation-badge" :style="{ backgroundColor: typeColorMap[r.type] || '#607D8B' }">
-                        {{ r.relation || r.type || '关系' }}
+                        {{ r.relation || r.type || '关联' }}
                       </div>
                       <div class="relation-actors">
                         <span :class="{ 'highlight-text': selectedEntityId === r.source }">{{ r.source }}</span>
@@ -410,7 +402,7 @@
               </div>
 
               <div class="summary-block" v-if="readerQuestions.length || readerTakeaways.length">
-                <div class="summary-title">读者视角</div>
+                <div class="summary-title">探索建议</div>
                 <div class="reader-section" v-if="readerQuestions.length">
                   <div class="reader-subtitle">你可能最关心</div>
                   <div class="reader-list">
@@ -430,7 +422,7 @@
               </div>
 
               <div class="summary-block" v-if="storylineLines.length">
-                <div class="summary-title">剧情主线</div>
+                <div class="summary-title">关联路径</div>
                 <div class="storyline-list">
                   <div 
                     v-for="(line, i) in storylineLines" 
@@ -444,7 +436,7 @@
               </div>
 
               <div class="summary-block" v-if="protagonistConnections.length">
-                <div class="summary-title">主角关系圈</div>
+                <div class="summary-title">核心关联</div>
                 <div class="relation-list">
                   <div 
                     v-for="(c, i) in filteredProtagonistConnections" 
@@ -453,9 +445,9 @@
                   >
                     <div class="relation-header">
                       <div class="relation-badge" :style="{ backgroundColor: typeColorMap[c.type] || '#607D8B' }">
-                        {{ c.relation || '关系' }}
+                        {{ c.relation || '关联' }}
                       </div>
-                      <div class="relation-actors">{{ overview.protagonists?.[0] || '核心人物' }} — {{ c.target }}</div>
+                      <div class="relation-actors">{{ overview.protagonists?.[0] || '核心页面' }} — {{ c.target }}</div>
                       <div class="relation-weight">强度 {{ c.weight || 1 }}</div>
                     </div>
                     <div class="relation-evidence" v-if="c.evidence">“{{ c.evidence }}”</div>
@@ -501,7 +493,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { analyzeFate, getStatus } from '../api/silverfish'
+import { analyzeFate, getStatus, getWikiDataset } from '../api/silverfish'
 import toast from '../utils/toast'
 import GraphVisualizer from '../components/GraphVisualizer.vue'
 
@@ -509,6 +501,8 @@ const router = useRouter()
 const graphVisualizerRef = ref(null)
 const searchQuery = ref('')
 const showLinks = ref(true)
+const showSummaryPanel = ref(true)
+const showStarfield = ref(true)
 
 // Upload State
 const file = ref(null)
@@ -534,27 +528,32 @@ const layoutMode = ref('force')
 // Tips
 const currentTipIndex = ref(0)
 const tips = [
-  "关系考古学家正在挖掘隐藏的血缘线索...",
-  "情感心理学家正在分析人物间微妙的情绪流动...",
-  "权力分析师正在解构组织架构与利益同盟...",
-  "叙事结构师正在辨识主线与支线的关系脉络...",
-  "动机剖析师正在追踪人物行为的关键转折..."
+  "知识考古学家正在挖掘隐藏的概念关联...",
+  "语义分析师正在提取文本中的关键概念节点...",
+  "结构分析师正在解构知识网络与主题聚类...",
+  "网络结构师正在辨识核心与边缘的关联脉络...",
+  "关联挖掘师正在构建知识图谱的拓扑结构..."
 ]
 let tipTimer = null
 
 const defaultExperts = [
-  { id: "genealogist", name: "关系考古学家", role: "Genealogist", description: "挖掘血缘与家族谱系" },
-  { id: "psychologist", name: "情感心理学家", role: "Psychologist", description: "分析情感纠葛与心理距离" },
+  { id: "genealogist", name: "知识考古学家", role: "Genealogist", description: "挖掘概念谱系与知识传承" },
+  { id: "psychologist", name: "语义分析师", role: "Psychologist", description: "分析语义关联与概念距离" },
   { id: "strategist", name: "权力分析师", role: "Strategist", description: "解析利益同盟与权力结构" },
-  { id: "structuralist", name: "叙事结构师", role: "Structuralist", description: "识别主线与支线的结构关系" },
-  { id: "motivator", name: "动机剖析师", role: "Motivation Analyst", description: "追踪人物行为背后的动机与转变" }
+  { id: "structuralist", name: "网络结构师", role: "Structuralist", description: "识别核心与边缘的网络结构" },
+  { id: "motivator", name: "动机剖析师", role: "Motivation Analyst", description: "追踪概念间的深层关联与演变路径" }
 ]
 
 const roleLabels = {
-  protagonist: '主角',
-  antagonist: '反派',
-  supporting: '配角',
-  neutral: '中立'
+  protagonist: '核心',
+  antagonist: '对立',
+  supporting: '关联',
+  neutral: '普通',
+  concept: '概念',
+  source: '文件',
+  synthesis: '综合',
+  entity: '实体',
+  query: '查询'
 }
 
 const typeColorMap = {
@@ -656,7 +655,7 @@ const selectedRelationDetail = computed(() => {
     return {
         source,
         target,
-        relation: link.relation || link.label || link.type || '关系',
+        relation: link.relation || link.label || link.type || '关联',
         type: link.type || 'other',
         weight: link.weight || 1,
         evidence: link.evidence || ''
@@ -687,10 +686,10 @@ const closeExpertReport = () => {
 
 const getRelationLabel = (type) => {
     const map = {
-      family: '亲属',
+      family: '包含',
       social: '社交',
-      romance: '情感',
-      conflict: '冲突',
+      romance: '相似',
+      conflict: '差异',
       work: '工作',
       other: '其他'
     }
@@ -705,11 +704,11 @@ const getExpertReport = (expert) => {
             tags: ['family']
         },
         psychologist: {
-            findings: "人物间的情感流动极其复杂，爱恨交织是推动剧情的核心动力。",
+            findings: "文本中的概念关联错综复杂，交叉引用是构建知识体系的核心动力。",
             tags: ['romance', 'social']
         },
         strategist: {
-            findings: "各方势力在资源与权力上的博弈处于胶着状态，关键人物的站队将决定局势走向。",
+            findings: "各主题领域在知识网络中的分布处于动态平衡，关键枢纽节点的连接决定体系走向。",
             tags: ['work', 'conflict']
         },
         narrator: {
@@ -724,7 +723,7 @@ const getExpertReport = (expert) => {
     
     // Default fallback
     const def = {
-        findings: `${expert.name} 正在深入分析相关领域的隐藏线索，目前已识别出多处关键节点。`,
+        findings: `${expert.name} 正在深入分析相关领域的隐藏关联，目前已识别出多处关键节点。`,
         tags: ['other']
     }
     
@@ -820,10 +819,10 @@ const relationTypeStats = computed(() => {
   const entries = Object.entries(counts).map(([type, count]) => ({
     type,
     label: {
-      family: '亲属',
+      family: '包含',
       social: '社交',
-      romance: '情感',
-      conflict: '冲突',
+      romance: '相似',
+      conflict: '差异',
       work: '工作',
       other: '其他'
     }[type] || type,
@@ -837,10 +836,10 @@ const relationTypeStats = computed(() => {
 const statusText = computed(() => {
   const map = {
     idle: '待机',
-    processing: '阅读分析中',
+    processing: '解析中',
     aggregating: '图谱构建中',
-    completed: '梳理完成',
-    failed: '分析异常'
+    completed: '解析完成',
+    failed: '解析异常'
   }
   return map[status.value] || status.value
 })
@@ -906,7 +905,7 @@ const handleSearch = () => {
       searchQuery.value = '' // Clear search after successful find
     }
   } else {
-    toast.error('未找到相关人物')
+    toast.error('未找到相关页面')
   }
 }
 
@@ -1025,7 +1024,7 @@ const runMockPreview = () => {
           { id: '申玉菲', type: 'antagonist', degree: 78, description: 'ETO成员，冷静而隐秘的组织骨干' },
           { id: '迈克·伊文斯', type: 'antagonist', degree: 88, description: 'ETO领袖之一，与三体文明建立联系' },
           { id: '杨卫宁', type: 'supporting', degree: 74, description: '红岸基地指挥官，叶文洁的重要同伴' },
-          { id: '杨冬', type: 'supporting', degree: 70, description: '叶文洁之女，科学界的核心人物' },
+          { id: '杨冬', type: 'supporting', degree: 70, description: '叶文洁之女，科学界的核心页面' },
           { id: '丁仪', type: 'supporting', degree: 76, description: '物理学家，推动汪淼理解科学异象' },
           { id: '雷志成', type: 'antagonist', degree: 72, description: '文革时期的施压者，影响叶文洁命运' },
           { id: '魏成', type: 'neutral', degree: 62, description: '数学家，沉迷于神秘的数列规律' },
@@ -1139,8 +1138,42 @@ const runMockPreview = () => {
   }, 100)
 }
 
+const loadWikiDataset = async () => {
+  loading.value = true
+  status.value = 'processing'
+  statusMsg.value = '正在加载 Wiki 知识库...'
+  progress.value = 30
+
+  try {
+    const res = await getWikiDataset()
+    if (res.success && res.data) {
+      result.value = res.data
+      status.value = 'completed'
+      progress.value = 100
+      statusMsg.value = 'Wiki 知识库加载完成'
+      sessionId.value = 'wiki-static'
+      experts.value = defaultExperts.map(e => ({
+        ...e,
+        description: `${e.name} 已分析 Wiki 知识库，识别了 ${res.data.entities?.length || 0} 个实体和 ${res.data.relationships?.length || 0} 条关系。`
+      }))
+      toast.success('Wiki 知识库加载成功')
+    } else {
+      throw new Error(res.error || '加载失败')
+    }
+  } catch (err) {
+    console.error('Wiki 加载失败:', err)
+    toast.error('Wiki 知识库加载失败', err.message)
+    status.value = 'failed'
+    statusMsg.value = '加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
 onMounted(async () => {
   experts.value = defaultExperts
+  // 自动加载 Wiki 数据集
+  await loadWikiDataset()
 })
 
 onUnmounted(() => {
@@ -1828,6 +1861,11 @@ onUnmounted(() => {
 .entity-card.role-protagonist { border-color: #FFD70055; box-shadow: 0 0 12px #FFD70022; }
 .entity-card.role-antagonist { border-color: #F5005755; box-shadow: 0 0 12px #F5005722; }
 .entity-card.role-supporting { border-color: #00E5FF55; box-shadow: 0 0 12px #00E5FF22; }
+.entity-card.role-concept { border-color: #00E5FF55; box-shadow: 0 0 12px #00E5FF22; }
+.entity-card.role-source { border-color: #69F0AE55; box-shadow: 0 0 12px #69F0AE22; }
+.entity-card.role-synthesis { border-color: #FFD70055; box-shadow: 0 0 12px #FFD70022; }
+.entity-card.role-entity { border-color: #E040FB55; box-shadow: 0 0 12px #E040FB22; }
+.entity-card.role-query { border-color: #FFAB4055; box-shadow: 0 0 12px #FFAB4022; }
 
 .entity-name {
   font-size: 14px;
@@ -2211,6 +2249,11 @@ onUnmounted(() => {
 .sidebar-header.role-protagonist { border-bottom-color: #FFD700; }
 .sidebar-header.role-antagonist { border-bottom-color: #FF2A68; }
 .sidebar-header.role-supporting { border-bottom-color: #00F0FF; }
+.sidebar-header.role-concept { border-bottom-color: #00E5FF; }
+.sidebar-header.role-source { border-bottom-color: #69F0AE; }
+.sidebar-header.role-synthesis { border-bottom-color: #FFD700; }
+.sidebar-header.role-entity { border-bottom-color: #E040FB; }
+.sidebar-header.role-query { border-bottom-color: #FFAB40; }
 
 .sidebar-content {
   flex: 1;
